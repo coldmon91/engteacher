@@ -1,4 +1,4 @@
-"""Plays one sentence at a time: fetches its audio off the main thread, then runs afplay.
+"""Plays one sentence at a time via macOS say or cached OpenAI audio.
 
 Tk-free; the GUI calls `poll()` on its own timer to move the state forward.
 """
@@ -13,8 +13,9 @@ from typing import Protocol
 
 from . import speech_openai
 from .speech_cache import SpeechCache
+from .speech_macos import start_speech
 from .speech_openai import SpeechError
-from .speech_settings import SpeechSettings
+from .speech_settings import OPENAI, SpeechSettings
 
 IDLE = "idle"
 LOADING = "loading"
@@ -61,6 +62,14 @@ class SpeechPlayer:
     def play(self, text: str, settings: SpeechSettings, language: str = "en") -> None:
         """Replaces whatever is playing; a failure is reported by the next `poll()`."""
         self.stop()
+        if settings.provider != OPENAI:
+            try:
+                self._process = start_speech(text, settings, language)
+            except OSError as error:
+                self._fail(f"macOS 음성을 재생하지 못했습니다. ({error})")
+            else:
+                self._state = PLAYING
+            return
         cached = self._cache.get(text, settings.voice, language)
         if cached is not None:
             self._start(cached)

@@ -11,7 +11,7 @@ from teacherlang.speech_openai import SpeechError
 from teacherlang.speech_player import IDLE, LOADING, PLAYING, SpeechPlayer
 from teacherlang.speech_settings import SpeechSettings
 
-SETTINGS = SpeechSettings(api_key="sk-test", voice="marin")
+SETTINGS = SpeechSettings(provider="openai", api_key="sk-test", voice="marin")
 
 
 class FakeProcess:
@@ -78,6 +78,23 @@ class SpeechPlayerTest(unittest.TestCase):
                 return errors
             time.sleep(0.01)
         self.fail(f"state stayed {self.player.state}, expected {state}")
+
+    def test_native_playback_bypasses_openai_and_stops(self):
+        settings = SpeechSettings(api_key="saved-key")
+        process = FakeProcess(Path("say"))
+        with mock.patch("teacherlang.speech_player.start_speech", return_value=process) as start:
+            self.player.play("こんにちは", settings, "ja")
+            start.assert_called_once_with("こんにちは", settings, "ja")
+        self.assertEqual(self.player.state, PLAYING)
+        self.player.stop()
+        self.assertTrue(process.terminated)
+        self.assertEqual(self.synthesizer.calls, [])
+
+    def test_local_failure_does_not_trigger_paid_fallback(self):
+        with mock.patch("teacherlang.speech_player.start_speech", side_effect=OSError()):
+            self.player.play("Hello", SpeechSettings())
+        self.assertIn("macOS", self.player.poll() or "")
+        self.assertEqual(self.synthesizer.calls, [])
 
     def test_fetch_then_play_then_idle(self):
         self.player.play("Hello.", SETTINGS)
@@ -172,7 +189,7 @@ class SpeechPlayerTest(unittest.TestCase):
         player = SpeechPlayer(self.cache, self.synthesizer, missing_player)
         player.play("Hello.", SETTINGS)
         self.assertEqual(player.state, IDLE)
-        self.assertIn("음성을 재생하지 못했습니다.", player.poll())
+        self.assertIn("음성을 재생하지 못했습니다.", player.poll() or "")
 
 
 if __name__ == "__main__":

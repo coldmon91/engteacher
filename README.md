@@ -86,7 +86,7 @@ bin/teacherlang-gui --topmost --font-size 16   # 이번 실행만 저장된 설�
   - 글자 크기 (9 ~ 32)
   - 튜터 제공자·모델: 목록(`haiku` / `sonnet` / `opus` / `fable`)에서 선택하거나 전체 모델 이름 입력
   - 기록 보관기간 (0 ~ 365일, 기본 14일, 0이면 삭제 안 함)
-  - 음성: 새 기록 자동 재생, 음성 선택, OpenAI API 키 (macOS에서만 표시)
+  - 음성: 제공자, 음성, 내장 음성 속도, 새 기록 자동 재생 (macOS에서만 표시)
 - 화면 설정은 `$TEACHERLANG_HOME/gui.json`, 모델 설정은 `$TEACHERLANG_HOME/model.json`, 보관기간은 `$TEACHERLANG_HOME/storage.json`, 음성 설정은 `$TEACHERLANG_HOME/speech.json` 에 저장되어 다음 실행에도 유지
 - 모델 변경은 hook이 매 입력마다 `model.json` 을 읽으므로 다음 입력부터 적용 (Claude Code 재시작 불필요)
 - 화면: 위쪽 줄(`전체` `노트` 탭, `듣기`, `내보내기`, `☆`, `⚙`), 카드, 아래쪽 줄(`‹ 20 / 20 ›`, `최신`)
@@ -110,16 +110,19 @@ bin/teacherlang-gui --topmost --font-size 16   # 이번 실행만 저장된 설�
     - `원문:`·`개선:` 라벨은 일반 글씨, 개선 문장은 굵게 표시. 순수 Markdown으로 내보내므로 GUI의 라벨 크기·색상은 포함하지 않음
     - 누를 때 `notes.json` 을 다시 읽으므로 다른 창에서 저장한 카드도 포함
     - 한 번 쓰고 끝나는 사본. 이후 저장한 카드를 반영하려면 다시 내보내기 (같은 파일이면 교체 확인 후 덮어씀)
-- 개선 문장 듣기: 위쪽 `듣기` 버튼 (macOS 전용, OpenAI `gpt-realtime-2.1-mini` AI 생성 음성)
-  - GUI용 Python 환경에 `python3 -m pip install websockets==16.0` 설치 후 GUI 재시작. 음성을 쓰지 않으면 설치 불필요
+- 개선 문장 듣기: 위쪽 `듣기` 버튼 (macOS 전용)
+  - 기본값 `macOS 내장`: 키나 추가 설치 없이 무료로 재생. 문장을 외부로 보내지 않으며 실패해도 OpenAI로 전환하지 않음
+  - 설정의 `학습 언어`에 따라 내장 음성을 따로 선택. 재생할 때는 각 카드에 기록된 언어를 사용. 속도는 모든 내장 음성에 공통 적용 (0.5~2배)
+  - `음성 제공자`에서 `OpenAI`를 선택하면 `gpt-realtime-2.1-mini` 사용. 기존 키와 음성 선택은 유지
+  - OpenAI만: GUI용 Python 환경에 `python3 -m pip install websockets==16.0` 설치 후 GUI 재시작. 내장 음성에는 설치 불필요
   - 기존 `fable`, `nova`, `onyx` 설정은 `marin`으로 대체
-  - 처음 쓸 때 설정 창에 OpenAI API 키 입력 (ChatGPT 구독과 별개인 API 키)
+  - OpenAI를 처음 쓸 때 설정 창에 OpenAI API 키 입력 (ChatGPT 구독과 별개인 API 키)
   - 버튼: `듣기` → `불러오는 중…` → 재생 중 `중지` (누르면 멈춤). 단축키 없음
   - 코드 자리표시자(`{A}` 등)는 빼고 읽음. 읽을 문장이 없는 카드는 버튼 비활성
   - 다른 카드로 이동하거나 모드를 바꾸면 재생 중지
   - 새 기록 자동 재생 (설정, 기본 꺼짐): 최신 카드를 보는 중 새 기록이 도착하면 그 문장을 읽음. 노트 모드·시작 시 불러온 기록은 제외
   - 오류: 버튼으로 재생하면 대화상자, 자동 재생이면 아래쪽 빨간 안내 줄 (다음 재생 성공 시 사라짐)
-  - 만든 음성은 `$TEACHERLANG_HOME/speech-cache/` 에 WAV로 보관해 다시 들을 때 요청 없음. 이전 MP3는 재사용하지 않음. 30일 넘게 안 들은 파일은 GUI 시작 시 삭제
+  - OpenAI로 만든 음성은 `$TEACHERLANG_HOME/speech-cache/` 에 WAV로 보관해 다시 들을 때 요청 없음. 이전 MP3는 재사용하지 않음. 30일 넘게 안 들은 파일은 GUI 시작 시 삭제
   - 음성 설정 파일 `speech.json` 에 API 키가 평문으로 저장됨 (권한 `0600`)
 - 종료: 창 닫기, `Cmd-W`, 실행한 터미널에서 `Ctrl-C`
 
@@ -157,7 +160,7 @@ open ~/Applications/TeacherLang.app
 
 - 비용·지연 (claude): 입력 1건당 Haiku 호출 1회, 약 6 ~ 11초, list price 기준 약 $0.004 (Claude 구독 사용량에서 차감)
 - 비용·지연 (codex): `gpt-6-luna` 기준 약 7 ~ 12초, 1건당 약 1.4k input tokens (기본 prompt·skills 목록·tool 정의 제외, ChatGPT 구독 사용량에서 차감)
-- 비용 (음성): 새로 생성할 때 [OpenAI Realtime 요금](https://developers.openai.com/api/docs/pricing/) 적용. 보관본 재생은 무료
+- 비용 (음성): macOS 내장은 무료. OpenAI로 새로 생성할 때 [OpenAI Realtime 요금](https://developers.openai.com/api/docs/pricing/) 적용. 보관본 재생은 무료
 - 기록 파일: 원문 프롬프트가 저장되며 모든 파일 권한 `0600` (1건 약 1.2KB, gzip 압축 시 약 1/3.7)
   - `lessons.jsonl`: 오늘 기록 (평문 JSONL)
   - `lessons-YYYY-MM-DD.jsonl.gz`: 지난 날짜 보관본. 시계가 되돌아가 같은 날짜가 다시 보관되면 `lessons-YYYY-MM-DD.2.jsonl.gz`

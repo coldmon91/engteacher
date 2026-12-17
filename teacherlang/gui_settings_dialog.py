@@ -6,10 +6,10 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 from .gui_settings import FONT_SIZE_MAX, FONT_SIZE_MIN, GuiSettings, clamp_font_size
+from .gui_speech_settings import SpeechPanel
 from .languages import LANGUAGES, load_languages, save_language
 from .model_settings import PROVIDERS, ModelSettings, is_valid_model
-from .speech_openai import MODEL as SPEECH_MODEL
-from .speech_settings import VOICES, SpeechSettings
+from .speech_settings import SpeechSettings
 from .storage_settings import (RETENTION_DAYS_MAX, RETENTION_DAYS_MIN, StorageSettings,
                                clamp_retention_days)
 
@@ -25,8 +25,7 @@ class SettingsDialog:
                  on_speech_change: Callable[[SpeechSettings], None], home: Path):
         """The 음성 section is left out when `speech_settings` is None."""
         self._settings = settings
-        self._speech_settings = speech_settings
-        self._on_speech_change = on_speech_change
+        self._speech: SpeechPanel | None = None
         self._model_settings = model_settings
         self._storage_settings = storage_settings
         self._on_change = on_change
@@ -100,7 +99,10 @@ class SettingsDialog:
         self._add_language(10, "사용자 언어 (설명)", "user_language", languages.user_language)
         next_row = 11
         if speech_settings is not None:
-            next_row = self._add_speech_section(top, next_row, speech_settings)
+            self._speech = SpeechPanel(top, speech_settings, languages.target_language,
+                                       on_speech_change)
+            self._speech.grid(row=next_row, columnspan=2, sticky="ew", padx=16)
+            next_row += 1
 
         tk.Button(top, text="닫기", command=self.close).grid(row=next_row, column=0, columnspan=2,
                                                             sticky="e", padx=16, pady=16)
@@ -126,38 +128,10 @@ class SettingsDialog:
                 messagebox.showerror(f"{title} 저장 실패", str(exc), parent=self._top)
             else:
                 code = selected
+                if field == "target_language" and self._speech is not None:
+                    self._speech.set_language(code)
 
         box.bind("<<ComboboxSelected>>", apply)
-
-    def _add_speech_section(self, top: tk.Toplevel, row: int, settings: SpeechSettings) -> int:
-        """Lays out the 음성 rows from `row`; returns the next free row."""
-        ttk.Separator(top).grid(row=row, column=0, columnspan=2, sticky="ew", padx=16, pady=12)
-
-        self._auto_play_var = tk.BooleanVar(value=settings.auto_play)
-        tk.Checkbutton(top, text="새 기록 자동 재생", variable=self._auto_play_var,
-                       command=self._apply_speech).grid(row=row + 1, column=0, columnspan=2,
-                                                        sticky="w", padx=16, pady=(0, 8))
-
-        tk.Label(top, text="음성").grid(row=row + 2, column=0, sticky="w", padx=(16, 8))
-        self._voice_var = tk.StringVar(value=settings.voice)
-        voice_box = ttk.Combobox(top, textvariable=self._voice_var, state="readonly",
-                                 values=list(VOICES), width=12)
-        voice_box.grid(row=row + 2, column=1, sticky="w", padx=(0, 16))
-        voice_box.bind("<<ComboboxSelected>>", lambda _event: self._apply_speech())
-
-        tk.Label(top, text="OpenAI API 키").grid(row=row + 3, column=0, sticky="w",
-                                                padx=(16, 8), pady=(6, 0))
-        self._api_key_var = tk.StringVar(value=settings.api_key)
-        api_key_entry = tk.Entry(top, textvariable=self._api_key_var, show="•", width=26)
-        api_key_entry.grid(row=row + 3, column=1, sticky="w", padx=(0, 16), pady=(6, 0))
-        api_key_entry.bind("<Return>", lambda _event: self._apply_speech())
-        api_key_entry.bind("<FocusOut>", lambda _event: self._apply_speech())
-
-        tk.Label(top, text=f"AI 생성 음성 ({SPEECH_MODEL}) · 사용량에 따라 과금\n"
-                           "키는 speech.json 에 저장 (권한 0600)",
-                 fg="gray55", justify="left").grid(row=row + 4, column=0, columnspan=2,
-                                                   sticky="w", padx=16, pady=(4, 0))
-        return row + 5
 
     def _raise_when_mapped(self, event: tk.Event) -> None:
         # Child widgets share the toplevel's bindtag; react only to the window itself.
@@ -177,7 +151,8 @@ class SettingsDialog:
         self._apply()
         self._apply_model()
         self._apply_storage()
-        self._apply_speech()
+        if self._speech is not None:
+            self._speech.apply()
         self._top.destroy()
 
     def _apply(self) -> None:
@@ -224,13 +199,3 @@ class SettingsDialog:
         if settings != self._storage_settings:
             self._storage_settings = settings
             self._on_storage_change(settings)
-
-    def _apply_speech(self) -> None:
-        if self._speech_settings is None:
-            return
-        settings = SpeechSettings(api_key=self._api_key_var.get().strip(),
-                                  voice=self._voice_var.get(),
-                                  auto_play=self._auto_play_var.get())
-        if settings != self._speech_settings:
-            self._speech_settings = settings
-            self._on_speech_change(settings)
