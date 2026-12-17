@@ -42,8 +42,8 @@ class FakeSynthesizer:
         self.calls = []
         self.release = threading.Event()
 
-    def __call__(self, text, api_key, voice):
-        self.calls.append((text, api_key, voice))
+    def __call__(self, text, api_key, voice, *, language):
+        self.calls.append((text, api_key, voice, language))
         self.release.wait(timeout=5)
         if isinstance(self.outcome, Exception):
             raise self.outcome
@@ -84,12 +84,21 @@ class SpeechPlayerTest(unittest.TestCase):
         self.assertEqual(self.player.state, LOADING)
         self.synthesizer.release.set()
         self.assertEqual(self._poll_until(PLAYING), [])
-        self.assertEqual(self.synthesizer.calls, [("Hello.", "sk-test", "marin")])
+        self.assertEqual(self.synthesizer.calls, [("Hello.", "sk-test", "marin", "en")])
         self.assertEqual(self.processes[0].path.read_bytes(), b"audio")
 
         self.processes[0].exit_code = 0
         self.assertIsNone(self.player.poll())
         self.assertEqual(self.player.state, IDLE)
+
+    def test_language_separates_cache_and_reaches_synthesizer(self):
+        english = self.cache.put("API", "marin", b"english")
+        self.synthesizer.release.set()
+        self.player.play("API", SETTINGS, "ja")
+        self.assertEqual(self._poll_until(PLAYING), [])
+        self.assertEqual(self.synthesizer.calls, [("API", "sk-test", "marin", "ja")])
+        self.assertEqual(self.processes[0].path, self.cache.get("API", "marin", "ja"))
+        self.assertEqual(english.read_bytes(), b"english")
 
     def test_cached_audio_plays_without_fetching(self):
         path = self.cache.put("Hello.", "marin", b"saved")

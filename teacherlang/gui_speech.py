@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 from .gui_widgets import FlatButton
+from .languages import DEFAULT_LANGUAGE, target_language
 from .speech_player import IDLE, LOADING, PLAYING, SpeechPlayer
 from .speech_settings import SpeechSettings
 from .speech_text import spoken_text
@@ -32,6 +33,7 @@ class SpeechControl:
         self._settings = settings
         self._show_status = show_status
         self._text = ""
+        self._language = DEFAULT_LANGUAGE
         self._manual = False
         self._after_id: str | None = None
         self._refresh()
@@ -46,6 +48,7 @@ class SpeechControl:
     def show_card(self, record: dict | None) -> None:
         """Stops the previous card's playback and arms the button for this card."""
         self._player.stop()
+        self._language = target_language(record or {})
         self._text = spoken_text(record) if record is not None else ""
         self._refresh()
 
@@ -60,7 +63,7 @@ class SpeechControl:
         if not self._text:
             return
         self._manual = manual
-        self._player.play(self._text, self._settings)
+        self._player.play(self._text, self._settings, self._language)
         self._tick()
 
     def close(self) -> None:

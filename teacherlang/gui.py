@@ -536,7 +536,7 @@ class SettingsController:
         self._dialog = SettingsDialog(self._root, self._settings, model_settings, storage_settings,
                                       self._change, self._change_model, self._change_storage,
                                       self._saved_model_for, self._speech_settings,
-                                      self._change_speech)
+                                      self._change_speech, self._model_settings_path.parent)
 
     def _change(self, settings: GuiSettings) -> None:
         if settings.always_on_top != self._settings.always_on_top:

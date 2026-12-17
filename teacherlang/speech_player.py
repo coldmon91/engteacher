@@ -9,6 +9,7 @@ import subprocess
 import threading
 from collections.abc import Callable
 from pathlib import Path
+from typing import Protocol
 
 from . import speech_openai
 from .speech_cache import SpeechCache
@@ -21,7 +22,9 @@ PLAYING = "playing"
 PLAYER_COMMAND = "afplay"
 STOP_WAIT_SEC = 1.0
 
-Synthesize = Callable[[str, str, str], bytes]
+
+class Synthesize(Protocol):
+    def __call__(self, text: str, api_key: str, voice: str, *, language: str) -> bytes: ...
 
 
 def playback_available() -> bool:
@@ -55,16 +58,16 @@ class SpeechPlayer:
     def state(self) -> str:
         return self._state
 
-    def play(self, text: str, settings: SpeechSettings) -> None:
+    def play(self, text: str, settings: SpeechSettings, language: str = "en") -> None:
         """Replaces whatever is playing; a failure is reported by the next `poll()`."""
         self.stop()
-        cached = self._cache.get(text, settings.voice)
+        cached = self._cache.get(text, settings.voice, language)
         if cached is not None:
             self._start(cached)
             return
         self._state = LOADING
         threading.Thread(target=self._fetch, daemon=True,
-                         args=(self._request_id, text, settings.api_key, settings.voice)).start()
+                         args=(self._request_id, text, settings.api_key, settings.voice, language)).start()
 
     def stop(self) -> None:
         self._request_id += 1
@@ -92,19 +95,19 @@ class SpeechPlayer:
         error, self._error = self._error, None
         return error
 
-    def _fetch(self, request_id: int, text: str, api_key: str, voice: str) -> None:
+    def _fetch(self, request_id: int, text: str, api_key: str, voice: str, language: str) -> None:
         try:
-            outcome: bytes | SpeechError = self._synthesize(text, api_key, voice)
+            outcome: bytes | SpeechError = self._synthesize(text, api_key, voice, language=language)
         except SpeechError as error:
             outcome = error
         except Exception as error:  # A fetch thread must always report back.
             outcome = SpeechError(f"음성을 만들지 못했습니다. ({type(error).__name__})")
-        self._results.put((request_id, text, voice, outcome))
+        self._results.put((request_id, text, voice, language, outcome))
 
     def _take_results(self) -> None:
         while True:
             try:
-                request_id, text, voice, outcome = self._results.get_nowait()
+                request_id, text, voice, language, outcome = self._results.get_nowait()
             except queue.Empty:
                 return
             if request_id != self._request_id:
@@ -113,7 +116,7 @@ class SpeechPlayer:
                 self._fail(str(outcome))
                 continue
             try:
-                path = self._cache.put(text, voice, outcome)
+                path = self._cache.put(text, voice, outcome, language)
             except OSError as error:
                 self._fail(f"음성 파일을 저장하지 못했습니다. ({error})")
                 continue

@@ -47,6 +47,15 @@ class RequestLessonTest(unittest.TestCase):
         self.assertIn("<message>\nI has went to school.\n</message>", kwargs["input"])
         self.assertIn("[user] hi there", kwargs["input"])
 
+    def test_explanation_language_reaches_provider(self):
+        runner = mock.Mock(return_value=_completed(json.dumps({"structured_output": LESSON})))
+        config = replace(self.config, target_language="ja", user_language="ru")
+        request_lesson(TutorInput("오늘은 쉬어요", "ko"), [], config, runner)
+        request = runner.call_args.kwargs["input"]
+        self.assertIn("Mode: translation", request)
+        self.assertIn("Target language: Japanese", request)
+        self.assertIn("Explanation language: Russian", request)
+
     def test_nonzero_exit_raises(self):
         runner = lambda *a, **k: _completed("", returncode=1, stderr="auth failed")
         with self.assertRaisesRegex(TutorError, "auth failed"):
@@ -107,7 +116,7 @@ class CodexBackendTest(unittest.TestCase):
         command = build_command(self.config)
 
         instructions = Path(json.loads(self._override(command, "model_instructions_file")))
-        self.assertIn("English writing tutor", instructions.read_text(encoding="utf-8"))
+        self.assertIn("multilingual writing tutor", instructions.read_text(encoding="utf-8"))
         self.assertIsNone(self._override(command, "developer_instructions"))
         self.assertEqual(self._override(command, "skills.include_instructions"), "false")
         self.assertEqual(self._override(command, "web_search"), '"disabled"')

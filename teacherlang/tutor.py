@@ -53,7 +53,8 @@ def request_lesson(
     try:
         completed = runner(
             command,
-            input=build_request(tutor_input, context),
+            input=build_request(tutor_input, context, config.target_language,
+                                config.user_language),
             capture_output=True,
             text=True,
             timeout=config.tutor_timeout_sec,

@@ -5,6 +5,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
+from .languages import target_language
+
 # Style tag -> ANSI SGR code. The GUI viewer defines a look for each of these tags.
 ANSI_CODES = {
     "dim": "2",
@@ -83,7 +85,7 @@ def _header(record: dict) -> Block:
 
 
 def _headline(record: dict, lesson: dict) -> Block:
-    if record.get("language") == "ko":
+    if record.get("language") and record["language"] != target_language(record):
         return Block(HEADLINE, [Span("🌐 번역", "cyan")])
     if lesson.get("needs_fix"):
         return Block(HEADLINE, [Span("✎ 교정", "yellow")])

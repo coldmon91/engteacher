@@ -1,12 +1,14 @@
 """Settings window for the GUI viewer; reports every change through callbacks."""
 
-from collections.abc import Callable
-
 import tkinter as tk
-from tkinter import ttk
+from collections.abc import Callable
+from pathlib import Path
+from tkinter import messagebox, ttk
 
 from .gui_settings import FONT_SIZE_MAX, FONT_SIZE_MIN, GuiSettings, clamp_font_size
+from .languages import LANGUAGES, load_languages, save_language
 from .model_settings import PROVIDERS, ModelSettings, is_valid_model
+from .speech_openai import MODEL as SPEECH_MODEL
 from .speech_settings import VOICES, SpeechSettings
 from .storage_settings import (RETENTION_DAYS_MAX, RETENTION_DAYS_MIN, StorageSettings,
                                clamp_retention_days)
@@ -20,7 +22,7 @@ class SettingsDialog:
                  on_storage_change: Callable[[StorageSettings], None],
                  saved_model_for: Callable[[str], str],
                  speech_settings: SpeechSettings | None,
-                 on_speech_change: Callable[[SpeechSettings], None]):
+                 on_speech_change: Callable[[SpeechSettings], None], home: Path):
         """The 음성 section is left out when `speech_settings` is None."""
         self._settings = settings
         self._speech_settings = speech_settings
@@ -92,7 +94,11 @@ class SettingsDialog:
                  fg="gray55", justify="left").grid(row=8, column=0, columnspan=2, sticky="w",
                                                    padx=16, pady=(4, 0))
 
-        next_row = 9
+        self._home = home
+        languages = load_languages(home)
+        self._add_language(9, "학습 언어", "target_language", languages.target_language)
+        self._add_language(10, "사용자 언어 (설명)", "user_language", languages.user_language)
+        next_row = 11
         if speech_settings is not None:
             next_row = self._add_speech_section(top, next_row, speech_settings)
 
@@ -102,6 +108,26 @@ class SettingsDialog:
         top.bind("<Escape>", lambda _event: self.close())
         top.bind("<Command-w>", lambda _event: self.close())
         self.focus()
+
+    def _add_language(self, row: int, title: str, field: str, code: str) -> None:
+        tk.Label(self._top, text=title).grid(row=row, column=0, sticky="w", padx=16, pady=8)
+        box = ttk.Combobox(self._top, state="readonly", width=16,
+                           values=[lang.label for lang in LANGUAGES.values()])
+        box.set(LANGUAGES[code].label)
+        box.grid(row=row, column=1, sticky="w", padx=(0, 16))
+
+        def apply(_event: tk.Event) -> None:
+            nonlocal code
+            selected = tuple(LANGUAGES)[box.current()]
+            try:
+                save_language(self._home, selected, field)
+            except OSError as exc:
+                box.set(LANGUAGES[code].label)
+                messagebox.showerror(f"{title} 저장 실패", str(exc), parent=self._top)
+            else:
+                code = selected
+
+        box.bind("<<ComboboxSelected>>", apply)
 
     def _add_speech_section(self, top: tk.Toplevel, row: int, settings: SpeechSettings) -> int:
         """Lays out the 음성 rows from `row`; returns the next free row."""
@@ -127,7 +153,7 @@ class SettingsDialog:
         api_key_entry.bind("<Return>", lambda _event: self._apply_speech())
         api_key_entry.bind("<FocusOut>", lambda _event: self._apply_speech())
 
-        tk.Label(top, text="개선 문장을 OpenAI(gpt-4o-mini-tts)로 읽음 · 문장당 약 $0.0015\n"
+        tk.Label(top, text=f"AI 생성 음성 ({SPEECH_MODEL}) · 사용량에 따라 과금\n"
                            "키는 speech.json 에 저장 (권한 0600)",
                  fg="gray55", justify="left").grid(row=row + 4, column=0, columnspan=2,
                                                    sticky="w", padx=16, pady=(4, 0))

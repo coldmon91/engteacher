@@ -1,1 +1,1 @@
-"""English tutor that runs as a Claude Code UserPromptSubmit hook."""
+"""Language tutor that runs as a Claude Code UserPromptSubmit hook."""

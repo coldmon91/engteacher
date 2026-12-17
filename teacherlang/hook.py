@@ -37,23 +37,20 @@ def handle_event(event: dict, config: Config, request_lesson=tutor.request_lesso
         clean_text=lambda text: strip_non_prose(text, placeholders),
     )
     lesson = request_lesson(tutor_input, context, config)
-    if _is_natural_english(tutor_input.language, lesson):
+    if tutor_input.language == config.target_language and lesson.get("needs_fix") is False:
         return None
     record = {
         "time": datetime.now().astimezone().isoformat(timespec="seconds"),
         "session_id": event.get("session_id"),
         "cwd": event.get("cwd"),
         "language": tutor_input.language,
+        "target_language": config.target_language,
+        "user_language": config.user_language,
         "original": tutor_input.text,
         "lesson": lesson,
     }
     append_lesson(config.lessons_path, record, config.retention_days)
     return record
-
-
-def _is_natural_english(language: str, lesson: dict) -> bool:
-    # Only an explicit False skips; a malformed needs_fix still shows the lesson.
-    return language == "en" and lesson.get("needs_fix") is False
 
 
 def main() -> int:

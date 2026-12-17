@@ -5,8 +5,8 @@ from pathlib import Path
 
 from .settings_file import read_json_object, write_json_atomic
 
-# Voices of gpt-4o-mini-tts, per the OpenAI text-to-speech guide.
-VOICES = ("alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage",
+# Built-in Realtime voices.
+VOICES = ("alloy", "ash", "ballad", "coral", "echo", "sage",
           "shimmer", "verse", "marin", "cedar")
 DEFAULT_VOICE = "marin"
 

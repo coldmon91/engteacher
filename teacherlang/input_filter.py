@@ -2,9 +2,6 @@
 
 import re
 from dataclasses import dataclass
-from typing import Literal
-
-Language = Literal["en", "ko"]
 
 # Markdown code, matched in one pass so placeholders are lettered in order of appearance.
 # Every span becomes a placeholder, so its content never reaches the tutor, prose or not.
@@ -28,6 +25,8 @@ _TAGGED_BLOCK = re.compile(r"<([A-Za-z][\w-]*)[^>]*>.*?</\1(?:\s[^>]*)?>", re.DO
 PLACEHOLDER = re.compile(r"\{[A-Z]+\}")
 _URL = re.compile(r"https?://\S+")
 _MENTION_OR_PATH = re.compile(r"(?<!\S)(?:@|~/|\./|/)[\w./-]*[\w/]")
+_RUSSIAN = re.compile(r"[А-Яа-яЁё]")
+_JAPANESE = re.compile(r"[ぁ-ゖァ-ヺー一-鿿]")
 _HANGUL_SYLLABLE = re.compile(r"[가-힣]")
 _LATIN_WORD = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
 
@@ -36,12 +35,14 @@ _COMMAND_PREFIXES = ("/", "!")
 
 MIN_ENGLISH_WORDS = 3
 MIN_HANGUL_SYLLABLES = 4
+MIN_RUSSIAN_LETTERS = 4
+MIN_JAPANESE_CHARS = 3
 
 
 @dataclass(frozen=True)
 class TutorInput:
     text: str
-    language: Language
+    language: str
 
 
 def _placeholder_label(index: int) -> str:
@@ -93,13 +94,19 @@ def strip_non_prose(prompt: str, placeholders: CodePlaceholders | None = None) -
     return "\n".join(line for line in lines if line).strip()
 
 
-def detect_language(text: str) -> Language | None:
+def detect_language(text: str) -> str | None:
     text = PLACEHOLDER.sub(" ", text)
     hangul_count = len(_HANGUL_SYLLABLE.findall(text))
-    english_words = _LATIN_WORD.findall(text)
-    if hangul_count >= MIN_HANGUL_SYLLABLES:
-        return "ko"
-    if hangul_count == 0 and len(english_words) >= MIN_ENGLISH_WORDS:
+    counts = {
+        "ko": hangul_count,
+        "ru": len(_RUSSIAN.findall(text)),
+        "ja": len(_JAPANESE.findall(text)),
+    }
+    minimum = {"ko": MIN_HANGUL_SYLLABLES, "ru": MIN_RUSSIAN_LETTERS, "ja": MIN_JAPANESE_CHARS}
+    dominant = max(counts, key=counts.__getitem__)
+    if counts[dominant] >= minimum[dominant]:
+        return dominant
+    if not hangul_count and len(_LATIN_WORD.findall(text)) >= MIN_ENGLISH_WORDS:
         return "en"
     return None
 

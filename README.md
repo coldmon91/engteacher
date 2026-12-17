@@ -1,7 +1,6 @@
 # TeacherLang
 
-Claude Code에 입력한 문장을 교정·번역해 별도 터미널 viewer 또는 창(GUI)에 보여주는 영어 튜터.
-요구사항은 [AGENTS.md](AGENTS.md) 참고.
+Claude Code에 입력한 문장을 교정·번역해 별도 터미널 viewer 또는 창(GUI)에 보여주는 다국어 튜터.
 
 ## 동작 구조
 
@@ -17,8 +16,12 @@ bin/teacherlang-view  ── lessons.jsonl 을 tail -f 처럼 읽어 표시 (부
 bin/teacherlang-gui   ── 같은 기록을 별도 창(Tkinter)에 표시
 ```
 
-- 영어 입력: 문법·어휘 교정, IPA 발음 표기, 예문
-- 한국어 입력: 맥락을 반영한 영어 번역, 어휘, 예문
+- GUI 설정(`Cmd-,`) → **학습 언어**: 영어(기본), 러시아어, 일본어, 한국어 중 선택
+- **사용자 언어 (설명)**: 한국어(기본), 영어, 러시아어, 일본어 중 선택합니다. 교정 이유, 어휘 설명, 대안 표현의 뉘앙스에만 적용합니다.
+- 두 선택은 `$TEACHERLANG_HOME/language.json` 에 즉시 저장되며 다음 입력부터 GUI와 터미널에 공통 적용
+- 학습 언어로 입력하면 교정하고, 다른 언어로 입력하면 학습 언어로 번역합니다. 사용자 언어와 학습 언어는 같아도 됩니다.
+- 발음은 영어 IPA, 러시아어 강세, 일본어 히라가나, 한국어 표준 발음으로 안내합니다. 이전 카드의 듣기는 원래 언어를 유지합니다.
+- 입력 언어는 문자 종류로 추정하므로 혼합 문장이나 한자만 있는 문장은 잘못 분류할 수 있습니다.
 - 메인 Claude 세션의 context와 응답에는 영향 없음 (hook stdout 출력 없음)
 
 ## 설치
@@ -107,14 +110,16 @@ bin/teacherlang-gui --topmost --font-size 16   # 이번 실행만 저장된 설�
     - `원문:`·`개선:` 라벨은 일반 글씨, 개선 문장은 굵게 표시. 순수 Markdown으로 내보내므로 GUI의 라벨 크기·색상은 포함하지 않음
     - 누를 때 `notes.json` 을 다시 읽으므로 다른 창에서 저장한 카드도 포함
     - 한 번 쓰고 끝나는 사본. 이후 저장한 카드를 반영하려면 다시 내보내기 (같은 파일이면 교체 확인 후 덮어씀)
-- 개선 문장 듣기: 위쪽 `듣기` 버튼 (macOS 전용, OpenAI `gpt-4o-mini-tts`)
+- 개선 문장 듣기: 위쪽 `듣기` 버튼 (macOS 전용, OpenAI `gpt-realtime-2.1-mini` AI 생성 음성)
+  - GUI용 Python 환경에 `python3 -m pip install websockets==16.0` 설치 후 GUI 재시작. 음성을 쓰지 않으면 설치 불필요
+  - 기존 `fable`, `nova`, `onyx` 설정은 `marin`으로 대체
   - 처음 쓸 때 설정 창에 OpenAI API 키 입력 (ChatGPT 구독과 별개인 API 키)
   - 버튼: `듣기` → `불러오는 중…` → 재생 중 `중지` (누르면 멈춤). 단축키 없음
   - 코드 자리표시자(`{A}` 등)는 빼고 읽음. 읽을 문장이 없는 카드는 버튼 비활성
   - 다른 카드로 이동하거나 모드를 바꾸면 재생 중지
   - 새 기록 자동 재생 (설정, 기본 꺼짐): 최신 카드를 보는 중 새 기록이 도착하면 그 문장을 읽음. 노트 모드·시작 시 불러온 기록은 제외
   - 오류: 버튼으로 재생하면 대화상자, 자동 재생이면 아래쪽 빨간 안내 줄 (다음 재생 성공 시 사라짐)
-  - 만든 음성은 `$TEACHERLANG_HOME/speech-cache/` 에 MP3로 보관해 다시 들을 때 요청 없음. 30일 넘게 안 들은 파일은 GUI 시작 시 삭제
+  - 만든 음성은 `$TEACHERLANG_HOME/speech-cache/` 에 WAV로 보관해 다시 들을 때 요청 없음. 이전 MP3는 재사용하지 않음. 30일 넘게 안 들은 파일은 GUI 시작 시 삭제
   - 음성 설정 파일 `speech.json` 에 API 키가 평문으로 저장됨 (권한 `0600`)
 - 종료: 창 닫기, `Cmd-W`, 실행한 터미널에서 `Ctrl-C`
 
@@ -152,7 +157,7 @@ open ~/Applications/TeacherLang.app
 
 - 비용·지연 (claude): 입력 1건당 Haiku 호출 1회, 약 6 ~ 11초, list price 기준 약 $0.004 (Claude 구독 사용량에서 차감)
 - 비용·지연 (codex): `gpt-6-luna` 기준 약 7 ~ 12초, 1건당 약 1.4k input tokens (기본 prompt·skills 목록·tool 정의 제외, ChatGPT 구독 사용량에서 차감)
-- 비용 (음성): 처음 듣는 문장마다 OpenAI 요청 1회. `gpt-4o-mini-tts` 오디오 출력 100만 토큰당 $12 (2026-10-12 OpenAI 가격표), 100자 안팎 문장 1개 약 $0.0015 추정. 보관본 재생은 무료
+- 비용 (음성): 새로 생성할 때 [OpenAI Realtime 요금](https://developers.openai.com/api/docs/pricing/) 적용. 보관본 재생은 무료
 - 기록 파일: 원문 프롬프트가 저장되며 모든 파일 권한 `0600` (1건 약 1.2KB, gzip 압축 시 약 1/3.7)
   - `lessons.jsonl`: 오늘 기록 (평문 JSONL)
   - `lessons-YYYY-MM-DD.jsonl.gz`: 지난 날짜 보관본. 시계가 되돌아가 같은 날짜가 다시 보관되면 `lessons-YYYY-MM-DD.2.jsonl.gz`

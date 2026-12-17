@@ -40,7 +40,7 @@ LESSON = {
 class HandleEventTest(unittest.TestCase):
     def setUp(self):
         self._dir = tempfile.TemporaryDirectory()
-        self.config = replace(load_config(), home=Path(self._dir.name))
+        self.config = replace(load_config(), home=Path(self._dir.name), target_language="en")
 
     def tearDown(self):
         self._dir.cleanup()

@@ -40,7 +40,7 @@ class SpeechSettingsTest(unittest.TestCase):
         self.path.write_text(json.dumps({"api_key": " sk-x \n", "voice": "nova"}),
                              encoding="utf-8")
         self.assertEqual(load_speech_settings(self.path),
-                         SpeechSettings(api_key="sk-x", voice="nova"))
+                         SpeechSettings(api_key="sk-x", voice=DEFAULT_VOICE))
 
     def test_invalid_json_gives_defaults(self):
         self.path.parent.mkdir(parents=True)

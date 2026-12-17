@@ -4,6 +4,7 @@ import os
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from .languages import DEFAULT_LANGUAGE, DEFAULT_USER_LANGUAGE, load_languages
 from .model_settings import ModelSettings, load_model_settings
 from .storage_settings import clamp_retention_days, load_storage_settings
 
@@ -30,6 +31,8 @@ class Config:
     context_chars_per_message: int
     max_prompt_chars: int
     retention_days: int
+    target_language: str = DEFAULT_LANGUAGE
+    user_language: str = DEFAULT_USER_LANGUAGE
 
     @property
     def lessons_path(self) -> Path:
@@ -89,8 +92,11 @@ def _resolve_retention_days(home: Path) -> int:
 def load_config() -> Config:
     home = Path(os.environ.get("TEACHERLANG_HOME") or _default_home())
     model_settings = _resolve_model_settings(home)
+    languages = load_languages(home)
     return Config(
         home=home,
+        target_language=languages.target_language,
+        user_language=languages.user_language,
         provider=model_settings.provider,
         model=model_settings.model,
         claude_bin=os.environ.get("TEACHERLANG_CLAUDE_BIN", "claude"),

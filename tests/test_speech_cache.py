@@ -20,6 +20,7 @@ class SpeechCacheTest(unittest.TestCase):
     def test_put_then_get(self):
         self.assertIsNone(self.cache.get("Hello.", "marin"))
         path = self.cache.put("Hello.", "marin", b"audio")
+        self.assertEqual(path.suffix, ".wav")
         self.assertEqual(self.cache.get("Hello.", "marin"), path)
         self.assertEqual(path.read_bytes(), b"audio")
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
@@ -44,7 +45,9 @@ class SpeechCacheTest(unittest.TestCase):
         other = self.directory / "notes.txt"
         other.write_text("keep")
         stale = time.time() - 31 * 86400
-        for path in (old, other):
+        legacy = self.directory / "old.mp3"
+        legacy.touch()
+        for path in (old, legacy, other):
             os.utime(path, (stale, stale))
         self.cache.prune(max_age_days=30)
         self.assertEqual(sorted(self.directory.iterdir()), sorted([fresh, other]))
